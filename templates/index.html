@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Splitwise Clone</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+</head>
+<body class="bg-gray-100">
+    <div id="app" class="container mx-auto px-4 py-8">
+        <h1 class="text-3xl font-bold text-center mb-8">Splitwise Clone</h1>
+        
+        <!-- User Creation -->
+        <div class="bg-white p-6 rounded-lg shadow-md mb-6">
+            <h2 class="text-xl font-semibold mb-4">Create User</h2>
+            <div class="flex flex-col space-y-4">
+                <input v-model="newUser.name" type="text" placeholder="Name" class="p-2 border rounded">
+                <input v-model="newUser.email" type="email" placeholder="Email" class="p-2 border rounded">
+                <input v-model="newUser.password" type="password" placeholder="Password" class="p-2 border rounded">
+                <button @click="createUser" class="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600">
+                    Create User
+                </button>
+            </div>
+        </div>
+
+        <!-- Group Creation -->
+        <div class="bg-white p-6 rounded-lg shadow-md mb-6">
+            <h2 class="text-xl font-semibold mb-4">Create Group</h2>
+            <div class="flex flex-col space-y-4">
+                <input v-model="newGroup.name" type="text" placeholder="Group Name" class="p-2 border rounded">
+                <input v-model="newGroup.created_by" type="number" placeholder="User ID" class="p-2 border rounded">
+                <button @click="createGroup" class="bg-green-500 text-white px-4 py-2 rounded hover:bg-green-600">
+                    Create Group
+                </button>
+            </div>
+        </div>
+
+        <!-- Add Expense -->
+        <div class="bg-white p-6 rounded-lg shadow-md mb-6">
+            <h2 class="text-xl font-semibold mb-4">Add Expense</h2>
+            <div class="flex flex-col space-y-4">
+                <input v-model="newExpense.description" type="text" placeholder="Description" class="p-2 border rounded">
+                <input v-model.number="newExpense.amount" type="number" step="0.01" placeholder="Amount" class="p-2 border rounded">
+                <input v-model.number="newExpense.paid_by" type="number" placeholder="Paid by User ID" class="p-2 border rounded">
+                <input v-model.number="newExpense.group_id" type="number" placeholder="Group ID (optional)" class="p-2 border rounded">
+                
+                <div v-for="(split, index) in newExpense.splits" :key="index" class="flex space-x-2">
+                    <input v-model.number="split.user_id" type="number" :placeholder="'User ID ' + (index + 1)" class="flex-1 p-2 border rounded">
+                    <input v-model.number="split.amount" type="number" step="0.01" :placeholder="'Amount ' + (index + 1)" class="flex-1 p-2 border rounded">
+                    <button @click="removeSplit(index)" class="bg-red-500 text-white px-3 rounded">-</button>
+                </div>
+                
+                <button @click="addSplit" class="bg-yellow-500 text-white px-4 py-2 rounded hover:bg-yellow-600">
+                    Add Split
+                </button>
+                <button @click="addExpense" class="bg-purple-500 text-white px-4 py-2 rounded hover:bg-purple-600">
+                    Add Expense
+                </button>
+            </div>
+        </div>
+
+        <!-- Check Balances -->
+        <div class="bg-white p-6 rounded-lg shadow-md">
+            <h2 class="text-xl font-semibold mb-4">Check Balances</h2>
+            <div class="flex space-x-4">
+                <input v-model.number="userIdForBalances" type="number" placeholder="User ID" class="flex-1 p-2 border rounded">
+                <button @click="getBalances" class="bg-indigo-500 text-white px-4 py-2 rounded hover:bg-indigo-600">
+                    Get Balances
+                </button>
+            </div>
+            
+            <div v-if="balances" class="mt-4">
+                <h3 class="font-semibold mb-2">Balances for User {{ userIdForBalances }}:</h3>
+                <ul class="space-y-2">
+                    <li v-for="(amount, name) in balances" :key="name" 
+                        :class="{'text-green-600': amount > 0, 'text-red-600': amount < 0}">
+                        {{ name }}: {{ amount > 0 ? 'You get back ₹' + amount : 'You owe ₹' + Math.abs(amount) }}
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        new Vue({
+            el: '#app',
+            data: {
+                newUser: {
+                    name: '',
+                    email: '',
+                    password: ''
+                },
+                newGroup: {
+                    name: '',
+                    created_by: ''
+                },
+                newExpense: {
+                    description: '',
+                    amount: 0,
+                    paid_by: '',
+                    group_id: '',
+                    splits: [{ user_id: '', amount: 0 }]
+                },
+                userIdForBalances: '',
+                balances: null
+            },
+            methods: {
+                async createUser() {
+                    try {
+                        const response = await fetch('http://localhost:5000/api/users', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(this.newUser)
+                        });
+                        const data = await response.json();
+                        if (response.ok) {
+                            alert(`User created with ID: ${data.user_id}`);
+                            this.newUser = { name: '', email: '', password: '' };
+                        } else {
+                            throw new Error(data.error || 'Failed to create user');
+                        }
+                    } catch (error) {
+                        alert('Error: ' + error.message);
+                    }
+                },
+                
+                async createGroup() {
+                    try {
+                        const response = await fetch('http://localhost:5000/api/groups', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(this.newGroup)
+                        });
+                        const data = await response.json();
+                        if (response.ok) {
+                            alert(`Group created with ID: ${data.group_id}`);
+                            this.newGroup = { name: '', created_by: '' };
+                        } else {
+                            throw new Error(data.error || 'Failed to create group');
+                        }
+                    } catch (error) {
+                        alert('Error: ' + error.message);
+                    }
+                },
+                
+                addSplit() {
+                    this.newExpense.splits.push({ user_id: '', amount: 0 });
+                },
+                
+                removeSplit(index) {
+                    if (this.newExpense.splits.length > 1) {
+                        this.newExpense.splits.splice(index, 1);
+                    }
+                },
+                
+                async addExpense() {
+                    try {
+                        const expenseData = {
+                            ...this.newExpense,
+                            amount: parseFloat(this.newExpense.amount),
+                            paid_by: parseInt(this.newExpense.paid_by),
+                            group_id: this.newExpense.group_id ? parseInt(this.newExpense.group_id) : null,
+                            splits: this.newExpense.splits.map(split => ({
+                                user_id: parseInt(split.user_id),
+                                amount: parseFloat(split.amount)
+                            }))
+                        };
+                        
+                        const response = await fetch('http://localhost:5000/api/expenses', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(expenseData)
+                        });
+                        
+                        const data = await response.json();
+                        if (response.ok) {
+                            alert('Expense added successfully!');
+                            this.resetExpenseForm();
+                        } else {
+                            throw new Error(data.error || 'Failed to add expense');
+                        }
+                    } catch (error) {
+                        alert('Error: ' + error.message);
+                    }
+                },
+                
+                resetExpenseForm() {
+                    this.newExpense = {
+                        description: '',
+                        amount: 0,
+                        paid_by: '',
+                        group_id: '',
+                        splits: [{ user_id: '', amount: 0 }]
+                    };
+                },
+                
+                async getBalances() {
+                    if (!this.userIdForBalances) {
+                        alert('Please enter a User ID');
+                        return;
+                    }
+                    
+                    try {
+                        const response = await fetch(`http://localhost:5000/api/users/${this.userIdForBalances}/balances`);
+                        const data = await response.json();
+                        if (response.ok) {
+                            this.balances = data;
+                        } else {
+                            throw new Error(data.error || 'Failed to fetch balances');
+                        }
+                    } catch (error) {
+                        alert('Error: ' + error.message);
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>
